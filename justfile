@@ -1,5 +1,8 @@
 # Dependencies live in pyproject.toml; uv.lock keeps a local run and a CI run identical.
 
+# Page passwords live in .env as <NAME>_PWD (e.g. PARTY_PWD), so encrypt/qr don't prompt.
+set dotenv-load
+
 # List available commands.
 default:
     @just --list

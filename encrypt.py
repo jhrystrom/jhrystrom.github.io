@@ -8,7 +8,8 @@ Re-encrypting keeps the existing password unless --new-password is given, so a t
 silently break the links and QR codes already sent out.
 
 Runs locally only: CI never sees the plaintext or the password. The password comes from
-$PAGE_PASSWORD or a prompt, never an argument, so it stays out of shell history.
+$<NAME>_PWD (e.g. $PARTY_PWD; `just` loads .env), $PAGE_PASSWORD or a prompt, never an
+argument, so it stays out of shell history.
 templates/locked.html decrypts in the browser and must stay in step with this format.
 """
 
@@ -248,9 +249,15 @@ def render_rustic_qr(
     final.save(target, dpi=(300, 300))
 
 
-def read_password(confirm: bool, prompt: str = "Password: ") -> str:
-    if password := os.environ.get("PAGE_PASSWORD"):
-        return password
+def env_var(name: str) -> str:
+    """The variable holding a page's password: 'my-party' -> MY_PARTY_PWD."""
+    return re.sub(r"[^A-Z0-9]+", "_", name.upper()) + "_PWD"
+
+
+def read_password(name: str, confirm: bool, prompt: str = "Password: ") -> str:
+    for var in (env_var(name), "PAGE_PASSWORD"):
+        if password := os.environ.get(var):
+            return password
     password = getpass.getpass(prompt)
     if confirm and normalize(getpass.getpass("Again: ")) != normalize(password):
         sys.exit("passwords don't match")
@@ -275,7 +282,10 @@ def main() -> int:
     if args.qr:
         try:
             target = qr(
-                args.name, read_password(confirm=False), LOCKED_DIR, PRIVATE_DIR
+                args.name,
+                read_password(args.name, confirm=False),
+                LOCKED_DIR,
+                PRIVATE_DIR,
             )
         except WrongPassword:
             print(f"that password doesn't open {args.name}", file=sys.stderr)
@@ -290,9 +300,9 @@ def main() -> int:
     # An existing page checks the password itself; only a brand-new one needs typing twice.
     first_time = not (LOCKED_DIR / f"{args.name}.json").exists()
     if args.new_password:
-        password = read_password(confirm=True, prompt="New password: ")
+        password = read_password(args.name, confirm=True, prompt="New password: ")
     else:
-        password = read_password(confirm=first_time)
+        password = read_password(args.name, confirm=first_time)
     try:
         refs = lock(args.name, password, PRIVATE_DIR, LOCKED_DIR, args.new_password)
     except WrongPassword:

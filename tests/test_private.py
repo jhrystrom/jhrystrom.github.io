@@ -158,6 +158,7 @@ def test_cli_prompts(
     monkeypatch.setattr(encrypt, "LOCKED_DIR", locked)
     monkeypatch.setattr(encrypt.getpass, "getpass", getpass)
     monkeypatch.delenv("PAGE_PASSWORD", raising=False)
+    monkeypatch.delenv("PARTY_PWD", raising=False)
     monkeypatch.setattr("sys.argv", ["encrypt.py", "party", *flags])
 
     if isinstance(code, str):
@@ -168,6 +169,14 @@ def test_cli_prompts(
     assert asked == prompts if isinstance(prompts, list) else len(asked) == prompts
     if code == 1:
         assert "--new-password" in capsys.readouterr().err
+
+
+def test_read_password_prefers_the_page_variable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("MY_PARTY_PWD", "maple-otter")
+    monkeypatch.setenv("PAGE_PASSWORD", "something-else")
+    assert encrypt.read_password("my-party", confirm=True) == "maple-otter"
 
 
 def test_share_link_carries_password_in_fragment() -> None:
